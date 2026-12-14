@@ -1,0 +1,20 @@
+[
+  {"round":"AS64496", "prefix":"192.0.2.0/25",       "path":"64496",             "independent":true,  "paired":true},
+  {"round":"AS64496", "prefix":"192.0.2.128/25",     "path":"64498 64496",       "independent":true,  "paired":true},
+  {"round":"AS64496", "prefix":"2001:db8::/48",      "path":"64496",             "independent":true,  "paired":true},
+  {"round":"AS64496", "prefix":"2001:db8:1::/48",    "path":"64498 64496",       "independent":true,  "paired":false},
+
+  {"round":"AS64497", "prefix":"192.0.2.0/25",       "path":"64497 64497",       "independent":true,  "paired":true},
+  {"round":"AS64497", "prefix":"192.0.2.128/25",     "path":"64498 64497",       "independent":true,  "paired":false},
+  {"round":"AS64497", "prefix":"2001:db8::/48",      "path":"64497 64497",       "independent":true,  "paired":false},
+  {"round":"AS64497", "prefix":"2001:db8:1::/48",    "path":"64498 64497 64497", "independent":true,  "paired":true},
+
+  {"round":"controls", "prefix":"192.0.2.0/25",      "path":"64496 64498",       "independent":false, "paired":false},
+  {"round":"controls", "prefix":"192.0.2.128/25",    "path":"",                  "independent":false, "paired":false},
+  {"round":"controls", "prefix":"192.0.2.0/24",      "path":"64496",             "independent":false, "paired":false},
+  {"round":"controls", "prefix":"192.0.2.0/26",      "path":"64497",             "independent":false, "paired":false},
+  {"round":"controls", "prefix":"2001:db8::/48",     "path":"64496 64498",       "independent":false, "paired":false},
+  {"round":"controls", "prefix":"2001:db8:1::/48",   "path":"",                  "independent":false, "paired":false},
+  {"round":"controls", "prefix":"2001:db8::/47",     "path":"64496",             "independent":false, "paired":false},
+  {"round":"controls", "prefix":"2001:db8::/49",     "path":"64496",             "independent":false, "paired":false}
+]

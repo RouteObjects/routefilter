@@ -1,0 +1,270 @@
+{
+  "cases_sha256": "2e227a8018b925338d2110db57d355b862ff128489775129fbeb34efa4ca6d17",
+  "cli": {
+    "aspathfilter": {
+      "sha256": "970e22a3c3bbb14f40ce9665f20b5bd605c6a67f7b2ee90f03a11198a518cf78",
+      "version": "0.1.0"
+    },
+    "asroutes": {
+      "sha256": "62b0f284bbcb9df8055a8abb7938e0a3050c1ca54d4cd3a091ea0c34d73512b2",
+      "version": "0.4.0"
+    },
+    "irrresolve": {
+      "sha256": "379f693968b4ee62f68649da9939f8b73e8f75691a08c983807f411f90554635",
+      "version": "0.2.0"
+    },
+    "prefixlist": {
+      "sha256": "1f3151280d196ebc70c6801d833678c3dc771a475121af4853a57cf78b4f9f53",
+      "version": "0.1.0"
+    }
+  },
+  "containerlab": "0.83.0",
+  "fixture_sha256": "b0c1592efb9085b94661c226281aa4fa550f0c8228b91ad84cd5daa95500d6dc",
+  "frr": "bgpd version 8.4.4",
+  "image": "sha256:45cdd9816c96471223bf6c9dfab49629cf8e002a4d9b64e0e634c858348fda18",
+  "policy": [
+    "bgp as-path access-list 10 permit _64496$",
+    "bgp as-path access-list 10 permit _64497$",
+    "bgp as-path access-list 11 permit _64496$",
+    "bgp as-path access-list 12 permit _64497$",
+    "ip prefix-list LAB4-10 permit 192.0.2.0/25",
+    "ip prefix-list LAB4-10 permit 192.0.2.128/25",
+    "ip prefix-list LAB4-11 permit 192.0.2.0/25",
+    "ip prefix-list LAB4-11 permit 192.0.2.128/25",
+    "ip prefix-list LAB4-12 permit 192.0.2.0/25",
+    "route-map INDEPENDENT4 permit 10",
+    "match ip address prefix-list LAB4-10",
+    "match as-path 10",
+    "exit",
+    "route-map INDEPENDENT4 deny 100",
+    "exit",
+    "route-map PAIRED4 permit 10",
+    "match ip address prefix-list LAB4-11",
+    "match as-path 11",
+    "exit",
+    "route-map PAIRED4 permit 20",
+    "match ip address prefix-list LAB4-12",
+    "match as-path 12",
+    "exit",
+    "route-map PAIRED4 deny 100",
+    "exit",
+    "ipv6 prefix-list LAB6-10 permit 2001:db8::/48",
+    "ipv6 prefix-list LAB6-10 permit 2001:db8:1::/48",
+    "ipv6 prefix-list LAB6-11 permit 2001:db8::/48",
+    "ipv6 prefix-list LAB6-12 permit 2001:db8:1::/48",
+    "route-map INDEPENDENT6 permit 10",
+    "match ipv6 address prefix-list LAB6-10",
+    "match as-path 10",
+    "exit",
+    "route-map INDEPENDENT6 deny 100",
+    "exit",
+    "route-map PAIRED6 permit 10",
+    "match ipv6 address prefix-list LAB6-11",
+    "match as-path 11",
+    "exit",
+    "route-map PAIRED6 permit 20",
+    "match ipv6 address prefix-list LAB6-12",
+    "match as-path 12",
+    "exit",
+    "route-map PAIRED6 deny 100",
+    "exit"
+  ],
+  "registry": {
+    "attribution": {
+      "ipv4": [
+        {
+          "asn": 64496,
+          "prefixes": [
+            "192.0.2.0/25",
+            "192.0.2.128/25"
+          ]
+        },
+        {
+          "asn": 64497,
+          "prefixes": [
+            "192.0.2.0/25"
+          ]
+        }
+      ],
+      "ipv6": [
+        {
+          "asn": 64496,
+          "prefixes": [
+            "2001:db8::/48"
+          ]
+        },
+        {
+          "asn": 64497,
+          "prefixes": [
+            "2001:db8:1::/48"
+          ]
+        }
+      ]
+    },
+    "image": "sha256:abcb2552fc14c98720cfea0a64542407a9d73a660d9ed571eb30638b33198ba6",
+    "input_sha256": {
+      "AS-LAB.rpsl": "df3fafe6b71a9c1bbba787d79dd629e2c353b5709c2eaed5eaceb10c62dd7841",
+      "LABB.rpsl": "3a79c2cbe4efd98dbce0970b7907f4179306017fcd8ba4dbba3e226e267e28e3",
+      "RS-LAB.rpsl": "b6f9f542d1f03c239e938eb0f3d44c9f4be1e1f8e3daa5aecdde3079155c3012",
+      "boot.sh": "95514885a3094627ae750e192b53f45c2b6347398865fbd9732ddc9163b939c9",
+      "irrd.yaml": "f898c185f537bd228dd2f38107c8036dbfb431067076431560d9b4de6648a3fd",
+      "order.rpsl": "641f3a1a52ecc01a0c4c4aab3a4aabef6dac459e15dd9e834e105cbeeb9befe0",
+      "topology.clab.yml": "552142ab4ccc7fb4c28e2d6012e4a07578c6497a3174f47cce50183c4a0b1aa1"
+    },
+    "irrd": "4.5.5",
+    "source": "LABA",
+    "source_order": {
+      "LABA,LABB": "AS64496",
+      "LABB,LABA": "AS64497"
+    },
+    "stdout": {
+      "AS-LAB4": "192.0.2.0/25\n192.0.2.128/25\n",
+      "AS-LAB6": "2001:db8::/48\n2001:db8:1::/48\n",
+      "RS-LAB4": "192.0.2.0/24^26-27\n192.0.2.0/25^28\n198.51.100.0/25\n198.51.100.128/25^27\n203.0.113.0/26^+\n203.0.113.128/26^-\n",
+      "RS-LAB6": "2001:db8::/48^50-51\n2001:db8::/49^52\n2001:db8:2::/48^56\n2001:db8:10::/48\n2001:db8:20::/48^+\n2001:db8:30::/48^-\n",
+      "members": "AS64496\nAS64497\n"
+    }
+  },
+  "results": [
+    {
+      "false_accepts": [],
+      "family": 4,
+      "filtered_counters": [
+        0,
+        0
+      ],
+      "independent": {
+        "192.0.2.0/25": "64496",
+        "192.0.2.128/25": "64498 64496"
+      },
+      "link": "exact",
+      "paired": {
+        "192.0.2.0/25": "64496",
+        "192.0.2.128/25": "64498 64496"
+      },
+      "received": {
+        "192.0.2.0/25": "64496",
+        "192.0.2.128/25": "64498 64496"
+      },
+      "restored": 2,
+      "round": "AS64496",
+      "session_drops": 0
+    },
+    {
+      "false_accepts": [
+        "2001:db8:1::/48"
+      ],
+      "family": 6,
+      "filtered_counters": [
+        0,
+        1
+      ],
+      "independent": {
+        "2001:db8:1::/48": "64498 64496",
+        "2001:db8::/48": "64496"
+      },
+      "link": "exact",
+      "paired": {
+        "2001:db8::/48": "64496"
+      },
+      "received": {
+        "2001:db8:1::/48": "64498 64496",
+        "2001:db8::/48": "64496"
+      },
+      "restored": 2,
+      "round": "AS64496",
+      "session_drops": 0
+    },
+    {
+      "false_accepts": [
+        "192.0.2.128/25"
+      ],
+      "family": 4,
+      "filtered_counters": [
+        0,
+        1
+      ],
+      "independent": {
+        "192.0.2.0/25": "64497 64497",
+        "192.0.2.128/25": "64498 64497"
+      },
+      "link": "range",
+      "paired": {
+        "192.0.2.0/25": "64497 64497"
+      },
+      "received": {
+        "192.0.2.0/25": "64497 64497",
+        "192.0.2.128/25": "64498 64497"
+      },
+      "restored": 2,
+      "round": "AS64497",
+      "session_drops": 0
+    },
+    {
+      "false_accepts": [
+        "2001:db8::/48"
+      ],
+      "family": 6,
+      "filtered_counters": [
+        0,
+        1
+      ],
+      "independent": {
+        "2001:db8:1::/48": "64498 64497 64497",
+        "2001:db8::/48": "64497 64497"
+      },
+      "link": "range",
+      "paired": {
+        "2001:db8:1::/48": "64498 64497 64497"
+      },
+      "received": {
+        "2001:db8:1::/48": "64498 64497 64497",
+        "2001:db8::/48": "64497 64497"
+      },
+      "restored": 2,
+      "round": "AS64497",
+      "session_drops": 0
+    },
+    {
+      "false_accepts": [],
+      "family": 4,
+      "filtered_counters": [
+        4,
+        4
+      ],
+      "independent": {},
+      "link": "origin",
+      "paired": {},
+      "received": {
+        "192.0.2.0/24": "64496",
+        "192.0.2.0/25": "64496 64498",
+        "192.0.2.0/26": "64497",
+        "192.0.2.128/25": ""
+      },
+      "restored": 4,
+      "round": "controls",
+      "session_drops": 0
+    },
+    {
+      "false_accepts": [],
+      "family": 6,
+      "filtered_counters": [
+        4,
+        4
+      ],
+      "independent": {},
+      "link": "origin",
+      "paired": {},
+      "received": {
+        "2001:db8:1::/48": "",
+        "2001:db8::/47": "64496",
+        "2001:db8::/48": "64496 64498",
+        "2001:db8::/49": "64496"
+      },
+      "restored": 4,
+      "round": "controls",
+      "session_drops": 0
+    }
+  ],
+  "topology_sha256": "1788187d0c7c38f81eee35d736c5abb95b7a008ae8c56fd1f4f8c0d7154ade57"
+}
