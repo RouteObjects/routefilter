@@ -37,6 +37,9 @@ func example() throws {
     // The same origin and path, two different announcements.
     assert(policy.decision(for: shared, asSequence: [transit, b]) == .matched(termIndex: 1, action: .accept))
     assert(policy.decision(for: exclusive, asSequence: [transit, b]) == .defaultReject)
+
+    let configuration = try FRRRouteFilterRenderer.render(policy, name: "CUSTOMERS4")
+    print(configuration, terminator: "")
 }
 ```
 
@@ -61,6 +64,30 @@ func example() throws {
   address family, routing context and snapshot. The library does not verify
   registration authority, freshness, reachability or the path's authenticity.
 
+## FRRouting output
+
+`FRRRouteFilterRenderer.render(_:name:)` returns a complete, LF-terminated
+configuration fragment for one IPv4 or IPv6 policy. Each
+[route-map](https://docs.frrouting.org/en/stable-8.4/routemap.html) entry
+matches **both** a term-specific exact prefix list and a
+[terminal-AS pattern](https://docs.frrouting.org/en/stable-8.4/bgp.html#as-path-access-lists).
+The lists identify matches; the route-map decides permit or deny. Swapping a
+reject exception and a permit can therefore change the result. An explicit
+unconditional deny follows the last term.
+
+- Use a **fresh name per policy and family** (for example, `CUSTOMERS4`
+  and `CUSTOMERS6`). Start with an ASCII letter, then use ASCII letters,
+  digits, hyphens or underscores, up to 50 bytes total.
+- Sequence numbers start at 1 in declaration order. A maximum of 65,534
+  terms leaves room for the final deny. An invalid name or too many terms
+  throws before returning any configuration.
+- Reserve the generated names too: `CUSTOMERS4-P1` for the first term's
+  prefixes and `CUSTOMERS4-AS64496` for the shared origin test. Input list
+  labels are not device names. Two lists with the same label cannot merge.
+- Use decimal ASNs and ordinary AS sequences. The renderer does not configure
+  peers, attach policies, remove stale entries or reconcile existing state.
+  Appending definitions to an existing namespace may change the policy.
+
 ## Standards and limits
 
 These are semantic references, not a claim to implement BGP or a YANG model.
@@ -83,8 +110,9 @@ swift test --package-path IntegrationTests/ASLabRouteFilterParity --force-resolv
 The [integration consumer](IntegrationTests/ASLabRouteFilterParity/README.md)
 uses the real IRRd client against a loopback fixture, not a public server.
 It checks all 16 cases against the saved FRR run. Neither IRRdClient nor
-the loopback peer is part of the library target. No CLI, vendor renderers
-or device configuration are included in this package.
+the loopback peer is part of the library target. The consumer also checks
+paired, exception-first and permit-first policies for both families. The
+ordinary test suite does not start FRR or configure a device. No CLI is included.
 
 ## License
 

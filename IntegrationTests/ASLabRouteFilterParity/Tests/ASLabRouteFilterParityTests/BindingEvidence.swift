@@ -41,6 +41,8 @@ struct FRRReport: Decodable {
         let received: [String: String]
         let independent: [String: String]
         let paired: [String: String]
+        let exception: [String: String]?
+        let reversed: [String: String]?
         let falseAccepts: [String]
         let filteredCounters: [Int]
         let restored: Int
@@ -49,6 +51,8 @@ struct FRRReport: Decodable {
 
     let registry: Registry
     let results: [Result]
+    let policy: [String]
+    let filteredCounterOrder: [String]?
 }
 
 func fixture<T: Decodable>(_ name: String) throws -> T {
@@ -59,7 +63,7 @@ func fixture<T: Decodable>(_ name: String) throws -> T {
 }
 
 extension FRRReport.Result {
-    func check(_ rows: [BindingCase]) throws {
+    func check(_ rows: [BindingCase], exceptionPrefix: String? = nil) throws {
         // CHANGE: A prefix is unique only within a round and family. Compare
         // entire received paths, including repeats and the empty sequence.
         try #require(rows.count == (round == "controls" ? 4 : 2))
@@ -71,7 +75,16 @@ extension FRRReport.Result {
         #expect(independent == paths(rows.filter(\.independent)))
         #expect(paired == paths(rows.filter(\.paired)))
         #expect(falseAccepts == rows.filter { $0.independent && !$0.paired }.map(\.prefix).sorted())
-        #expect(filteredCounters == [rows.count - independent.count, rows.count - paired.count])
+        var counts = [independent.count, paired.count]
+        if let exceptionPrefix {
+            // CHANGE: The second recording also exercised the two orders.
+            // Compare paths, not just route counts, with the hand-written matrix.
+            let allowed = rows.filter { $0.paired && !($0.round == "AS64496" && $0.prefix == exceptionPrefix) }
+            #expect(exception == paths(allowed))
+            #expect(reversed == paired)
+            counts += [allowed.count, paired.count]
+        }
+        #expect(filteredCounters == counts.map { rows.count - $0 })
         #expect(restored == rows.count)
         #expect(sessionDrops == 0)
     }

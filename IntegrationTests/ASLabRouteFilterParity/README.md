@@ -30,6 +30,32 @@ the independent and paired RIBs, all registered prefixes, counters, restoration
 and session drops. The independent policy accepts eight cases; the paired one
 accepts three IPv4 and two IPv6 cases. The other eleven default to rejection.
 
+## Native FRR rendering and order
+
+[asLabFRRRendering](Tests/ASLabRouteFilterParityTests/ASLabFRRRendering.swift)
+tests three policies per family. Start with the paired terms. Insert a reject
+for AS64496's `192.0.2.0/25` or `2001:db8::/48` before its permit, then swap
+just those two terms. The shared IPv4 prefix via `64497 64497` must still pass.
+
+| Family | Baseline | Independent | Paired | Reject first | Permit first | Detached |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| IPv4 | 8 | 4 | 3 | 2 | 3 | 8 |
+| IPv6 | 8 | 4 | 2 | 1 | 2 | 8 |
+
+The offline test uses the earlier registration snapshot as input. It compares
+the new definitions with the exact commands in the
+[FRR 8.4.4 recording](Tests/ASLabRouteFilterParityTests/Fixtures/swift-binding-2026-12-14.json).
+It checks the selected paths and counters against the hand-written cases
+and the two explicit exceptions, not against decisions inferred from the text.
+This is a replay, not a live router test.
+
+The separate lab command `python3 -B Runbooks/irrresolve/lab/bgp/run.py --swift-binding`
+uses fresh AS-LAB data. Its test-only `ROUTEFILTER_ASLAB_DIRECTORY` points to
+a temporary directory containing both `asroutes --json` results. The test
+requires exact registration parity and exports only newly rendered definitions.
+The lab attaches them and checks each state on the same six sessions.
+The recording is never used as configuration input.
+
 To refresh evidence, rerun `Runbooks/irrresolve/lab/bgp/run.py --binding` in
 the dedicated lab and review the seed, cases and observation together. Do not
 regenerate expected decisions from the implementation. The fixture uses

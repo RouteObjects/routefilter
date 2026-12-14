@@ -44,7 +44,7 @@ private enum SnapshotError: Error, Equatable {
 // CHANGE: This adapter belongs to the consumer. The shipping library has
 // no registry dependency. Missing rows and present-but-empty lists both
 // fail construction, but are distinct errors.
-private func makePolicy<F: IPAddressFamily>(
+func makePolicy<F: IPAddressFamily>(
     _ routes: [ASOriginIPRoutes<F>], members: [AutonomousSystemNumber]
 ) throws -> RouteFilter<F> {
     guard routes.map(\.asn) == members, Set(members).count == members.count else {
