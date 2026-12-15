@@ -1,6 +1,8 @@
-# RouteFilterKit
+# routefilter
 
-An offline Swift library for one routing-policy question: does this exact
+`routefilter` reads [asroutes](https://github.com/RouteObjects/asroutes)
+JSON on stdin and writes an FRRouting route-map to stdout. Its Swift library,
+`RouteFilterKit`, evaluates the same question offline: does this exact
 unicast announcement match a term for the ASN at the end of its path?
 
 For AS-LAB, AS64496 registers both IPv4 /25s and AS64497 registers only the
@@ -8,9 +10,53 @@ first. Independent tests for “is this a known prefix?” and “is this a memb
 ASN?” permit either member to announce either prefix. One term per origin
 keeps that association intact.
 
-## Example
+## Command line
 
-Use Swift 6.2 or newer. The package exports one library, `RouteFilterKit`.
+Build with Swift 6.2 or newer. The examples assume the upstream tools are
+on your PATH and your chosen registry serves the named AS-set.
+
+```bash
+swift build -c release --product routefilter
+.build/release/routefilter --help
+
+set -o pipefail
+irrresolve as-set AS-CUSTOMERS |
+  asroutes -4 --stdin --json |
+  .build/release/routefilter --vendor frr --name CUSTOMERS4
+
+irrresolve as-set AS-CUSTOMERS |
+  asroutes -6 --stdin --json |
+  .build/release/routefilter --vendor frr --name CUSTOMERS6
+```
+
+Keep `--json`: the default flat prefix list loses the origin association.
+Select the family upstream. Both `--vendor frr` and `--name` are required.
+The CLI makes no network requests. Try the synthetic AS-LAB example offline:
+
+```sh
+printf '%s\n' '[{"asn":64496,"prefixes":["192.0.2.0/25","192.0.2.128/25"]},{"asn":64497,"prefixes":["192.0.2.0/25"]}]' |
+  .build/release/routefilter --vendor frr --name LAB4
+```
+
+The result permits the first /25 from either origin and the second only from
+AS64496. Each row becomes one permit term, in input order, before a final
+deny. Prefixes are sorted and deduplicated **within each ASN**. Covered
+more-specifics remain distinct. Explicit exceptions are a library feature.
+
+- Supply a nonempty UTF-8 JSON array (at most 16 MiB). Each object has exactly
+  one numeric `asn` (unsigned decimal integer) and one nonempty `prefixes`
+  array of canonical CIDR strings as printed by `asroutes`.
+- Use one family and one row per ASN. Mixed families, noncanonical spelling,
+  host bits, unsupported origins and unknown fields fail the whole snapshot.
+  Even though a registry lookup can return an empty prefix list, the CLI
+  will not silently omit that origin. Each list allows 85,325 distinct prefixes.
+- Invalid input produces a nonzero status, a diagnostic on stderr and no
+  configuration on stdout. Validate the entire pipeline's exit status before
+  using its output. The CLI cannot detect an origin missing from a valid array.
+
+## Swift library
+
+The package exports one library, `RouteFilterKit`.
 A consumer importing these modules should also declare the `CIDR` and
 `PrefixListKit` products directly. Resolving the dependencies requires
 read access to the RouteObjects packages.
@@ -112,7 +158,8 @@ uses the real IRRd client against a loopback fixture, not a public server.
 It checks all 16 cases against the saved FRR run. Neither IRRdClient nor
 the loopback peer is part of the library target. The consumer also checks
 paired, exception-first and permit-first policies for both families. The
-ordinary test suite does not start FRR or configure a device. No CLI is included.
+ordinary test suite does not start FRR or configure a device. CLI tests also
+cover chunked stdin, malformed snapshots, exact output bytes and I/O failures.
 
 ## License
 

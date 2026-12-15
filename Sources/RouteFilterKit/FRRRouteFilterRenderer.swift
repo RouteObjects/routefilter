@@ -18,6 +18,10 @@ import PrefixListKit
 /// Use a fresh, distinct name for each policy and family. This snapshot
 /// neither replaces existing definitions nor attaches policy to a peer.
 public enum FRRRouteFilterRenderer {
+    // CHANGE: Share the final-deny reservation with the CLI so it can reject
+    // oversized snapshots before constructing thousands of terms.
+    package static let maximumTerms = Int(UInt16.max) - 1
+
     public enum Error: Swift.Error, Equatable {
         /// Expected an ASCII letter followed by at most 49 letters, digits, hyphens or underscores.
         case invalidName
@@ -35,13 +39,18 @@ public enum FRRRouteFilterRenderer {
         try render(policy, name: name, keyword: "ipv6")
     }
 
+    // CHANGE: Let the CLI reject an invalid name before it waits for stdin.
+    package static func validate(name: String) throws {
+        // Reuse the validated CLI token grammar. Reserve 13 bytes in the
+        // 63-byte list name for "-AS" and a ten-digit, four-octet origin.
+        guard name.utf8.count <= 50, (try? PrefixListName(name)) != nil else { throw Error.invalidName }
+    }
+
     private static func render<F: IPAddressFamily>(
         _ policy: RouteFilter<F>, name: String, keyword: String
     ) throws -> String {
-        // CHANGE: Reuse the validated CLI token grammar. Reserve 13 bytes in the
-        // 63-byte list name for "-AS" and a ten-digit, four-octet origin.
-        guard name.utf8.count <= 50, (try? PrefixListName(name)) != nil else { throw Error.invalidName }
-        guard policy.terms.count < UInt16.max else { throw Error.tooManyTerms }
+        try validate(name: name)
+        guard policy.terms.count <= maximumTerms else { throw Error.tooManyTerms }
 
         var origins = Set<AutonomousSystemNumber>()
         var definitions = ""
