@@ -16,7 +16,7 @@ import Testing
 
 @testable import RouteFilterCLI
 
-@Suite("routefilter stdin and FRR output")
+@Suite("routefilter stdin and policy output")
 struct RouteFilterCommandTests {
     private let arguments = ["--vendor", "frr", "--name", "LAB"]
 
@@ -74,6 +74,28 @@ struct RouteFilterCommandTests {
         #expect(try output(input) == expected)
     }
 
+    @Test(
+        "Junos infers the family and binds each exact list to the ASN in input order",
+        arguments: ["192.0.2.0/25", "2001:db8::/48"])
+    func junos(_ prefix: String) throws {
+        let input = #"[{"asn":64497,"prefixes":["\#(prefix)"]},{"asn":64496,"prefixes":["\#(prefix)"]}]"#
+        let expected = """
+            set policy-options prefix-list LAB-P1 \(prefix)
+            set policy-options as-path-group LAB-AS64497 as-path AS64497 ".* 64497"
+            set policy-options prefix-list LAB-P2 \(prefix)
+            set policy-options as-path-group LAB-AS64496 as-path AS64496 ".* 64496"
+            set policy-options policy-statement LAB term T1 from prefix-list LAB-P1
+            set policy-options policy-statement LAB term T1 from as-path-group LAB-AS64497
+            set policy-options policy-statement LAB term T1 then accept
+            set policy-options policy-statement LAB term T2 from prefix-list LAB-P2
+            set policy-options policy-statement LAB term T2 from as-path-group LAB-AS64496
+            set policy-options policy-statement LAB term T2 then accept
+            set policy-options policy-statement LAB term DEFAULT then reject
+
+            """
+        #expect(try output(input, vendor: "junos") == expected)
+    }
+
     @Test("A four-octet origin keeps its covered more-specific but not an exact duplicate")
     func exactPrefixes() throws {
         let result = try output(#"[{"asn":65536,"prefixes":["192.0.2.0/25","192.0.2.0/24","192.0.2.0/25"]}]"#)
@@ -89,7 +111,9 @@ struct RouteFilterCommandTests {
     func options() {
         #expect(RouteFilterCommand.configuration.version == "0.1.0")
         for options in [
-            [], ["--vendor", "frr"], ["--name", "LAB"], ["--vendor", "junos", "--name", "LAB"],
+            [], ["--vendor", "frr"], ["--name", "LAB"], ["--vendor", "ios-xe", "--name", "LAB"],
+            ["--vendor", "junos", "--name", "LAB_4"], ["--vendor", "junos", "--name", "LAB\nexit"],
+            ["--vendor", "junos", "--name", String(repeating: "A", count: 51)],
             arguments + ["--unknown"], ["--vendor", "frr", "--name", "LAB\nexit"],
             ["--vendor", "frr", "--name", String(repeating: "A", count: 51)],
         ] {
@@ -99,9 +123,9 @@ struct RouteFilterCommandTests {
         }
     }
 
-    @Test("Bad input fails the whole document, even after a valid registration")
-    func invalidInput() throws {
-        let command = try RouteFilterCommand.parse(arguments)
+    @Test("Bad input fails the whole document, even after a valid registration", arguments: ["frr", "junos"])
+    func invalidInput(_ vendor: String) throws {
+        let command = try RouteFilterCommand.parse(["--vendor", vendor, "--name", "LAB"])
         let first = #"{"asn":64496,"prefixes":["192.0.2.0/25"]}"#
         var invalid = ["", "[]", "null", "192.0.2.0/25\n", first, "[\(first)", "[\(first)] garbage", "[\(first), ]"]
         for row in [
@@ -138,12 +162,12 @@ struct RouteFilterCommandTests {
     func byteLimit() throws {
         let input = Data(#"[{"prefixes":["2001:db8::\/48"],"asn":64496}]"#.utf8)
         var valid = [input].makeIterator()
-        let output = try OriginInput.render(name: "LAB", byteLimit: input.count) { _ in valid.next() }
+        let output = try OriginInput.render(vendor: .frr, name: "LAB", byteLimit: input.count) { _ in valid.next() }
         #expect(output.contains("ipv6 prefix-list LAB-P1 permit 2001:db8::/48\n"))
 
         var excessive = [input, Data([10])].makeIterator()
         #expect(throws: (any Error).self) {
-            try OriginInput.render(name: "LAB", byteLimit: input.count) { _ in excessive.next() }
+            try OriginInput.render(vendor: .frr, name: "LAB", byteLimit: input.count) { _ in excessive.next() }
         }
     }
 
@@ -166,8 +190,8 @@ struct RouteFilterCommandTests {
         }
     }
 
-    private func output(_ input: String) throws -> String {
-        let command = try RouteFilterCommand.parse(arguments)
+    private func output(_ input: String, vendor: String = "frr") throws -> String {
+        let command = try RouteFilterCommand.parse(["--vendor", vendor, "--name", "LAB"])
         var bytes = input.utf8.makeIterator()
         var writes = [Data]()
         try command.execute(read: { _ in bytes.next().map { Data([$0]) } }, write: { writes.append($0) })

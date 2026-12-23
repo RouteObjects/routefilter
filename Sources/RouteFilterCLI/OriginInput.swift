@@ -24,9 +24,8 @@ enum OriginInput {
         let prefixes: [String]
     }
 
-    static func render(
-        name: String, byteLimit: Int = 16 * 1024 * 1024, read: (Int) throws -> Data?
-    ) throws -> String {
+    // CHANGE: Both renderers consume the same bounded, validated JSON document.
+    private static func registrations(byteLimit: Int, read: (Int) throws -> Data?) throws -> [Registration] {
         var data = Data()
         while let chunk = try read(16 * 1024), !chunk.isEmpty {
             guard chunk.count <= byteLimit - data.count else {
@@ -42,7 +41,15 @@ enum OriginInput {
             throw ValidationError("Expected asroutes --json on stdin: an array of numeric ASNs and prefix lists.")
         }
         try checkWireFormat(data, rowCount: rows.count)
-        guard rows.count <= FRRRouteFilterRenderer.maximumTerms else {
+        return rows
+    }
+
+    static func render(
+        vendor: RouteFilterCommand.Vendor, name: String, byteLimit: Int = 16 * 1024 * 1024, read: (Int) throws -> Data?
+    ) throws -> String {
+        let rows = try registrations(byteLimit: byteLimit, read: read)
+        // CHANGE: Only FRR reserves a numeric route-map sequence for the final deny.
+        if vendor == .frr && rows.count > FRRRouteFilterRenderer.maximumTerms {
             throw ValidationError(
                 "FRR supports at most \(FRRRouteFilterRenderer.maximumTerms) origins plus a final deny.")
         }
@@ -51,13 +58,15 @@ enum OriginInput {
         guard let network = AnyIPNetwork(prefix) else {
             throw ValidationError("AS\(first.asn): expected a CIDR prefix.")
         }
-        switch network {
-        case .v4:
-            let filter: IPv4RouteFilter = try policy(rows)
-            return try FRRRouteFilterRenderer.render(filter, name: name)
-        case .v6:
-            let filter: IPv6RouteFilter = try policy(rows)
-            return try FRRRouteFilterRenderer.render(filter, name: name)
+        switch (network, vendor) {
+        case (.v4, .frr):
+            return try FRRRouteFilterRenderer.render(policy(rows) as IPv4RouteFilter, name: name)
+        case (.v6, .frr):
+            return try FRRRouteFilterRenderer.render(policy(rows) as IPv6RouteFilter, name: name)
+        case (.v4, .junos):
+            return try JunosRouteFilterRenderer.render(policy(rows) as IPv4RouteFilter, name: name)
+        case (.v6, .junos):
+            return try JunosRouteFilterRenderer.render(policy(rows) as IPv6RouteFilter, name: name)
         }
     }
 

@@ -1,7 +1,8 @@
 # routefilter
 
 `routefilter` reads [asroutes](https://github.com/RouteObjects/asroutes)
-JSON on stdin and writes an FRRouting route-map to stdout. Its Swift library,
+JSON on stdin and writes an FRRouting route-map or Junos policy statement
+to stdout. Its Swift library,
 `RouteFilterKit`, evaluates the same question offline: does this exact
 unicast announcement match a term for the ASN at the end of its path?
 
@@ -26,16 +27,17 @@ irrresolve as-set AS-CUSTOMERS |
 
 irrresolve as-set AS-CUSTOMERS |
   asroutes -6 --stdin --json |
-  .build/release/routefilter --vendor frr --name CUSTOMERS6
+  .build/release/routefilter --vendor junos --name CUSTOMERS6
 ```
 
 Keep `--json`: the default flat prefix list loses the origin association.
-Select the family upstream. Both `--vendor frr` and `--name` are required.
+Select the family upstream. Supply `--vendor frr` or `--vendor junos` and
+a fresh `--name`. Both vendors support IPv4 and IPv6.
 The CLI makes no network requests. Try the synthetic AS-LAB example offline:
 
 ```sh
 printf '%s\n' '[{"asn":64496,"prefixes":["192.0.2.0/25","192.0.2.128/25"]},{"asn":64497,"prefixes":["192.0.2.0/25"]}]' |
-  .build/release/routefilter --vendor frr --name LAB4
+  .build/release/routefilter --vendor junos --name LAB4
 ```
 
 The result permits the first /25 from either origin and the second only from
@@ -84,7 +86,7 @@ func example() throws {
     assert(policy.decision(for: shared, asSequence: [transit, b]) == .matched(termIndex: 1, action: .accept))
     assert(policy.decision(for: exclusive, asSequence: [transit, b]) == .defaultReject)
 
-    let configuration = try FRRRouteFilterRenderer.render(policy, name: "CUSTOMERS4")
+    let configuration = try JunosRouteFilterRenderer.render(policy, name: "CUSTOMERS4")
     print(configuration, terminator: "")
 }
 ```
@@ -109,6 +111,33 @@ func example() throws {
 - The caller supplies the association and selects the policy for the peer,
   address family, routing context and snapshot. The library does not verify
   registration authority, freshness, reachability or the path's authenticity.
+
+## Junos output
+
+`JunosRouteFilterRenderer.render(_:name:)` returns LF-terminated `set`
+commands. For example, the second AS-LAB term above permits the shared
+/25 only when AS64497 is the final ASN:
+
+```text
+set policy-options prefix-list LAB4-P2 192.0.2.0/25
+set policy-options as-path-group LAB4-AS64497 as-path AS64497 ".* 64497"
+set policy-options policy-statement LAB4 term T2 from prefix-list LAB4-P2
+set policy-options policy-statement LAB4 term T2 from as-path-group LAB4-AS64497
+set policy-options policy-statement LAB4 term T2 then accept
+```
+
+The two [match conditions](https://www.juniper.net/documentation/us/en/software/junos/routing-policy/topics/concept/policy-configuring-match-conditions-in-routing-policy-terms.html)
+belong to **one term**. Every term has its own exact prefix list. Terms for
+the same origin share an AS-path group, not a prefix list or an action.
+The renderer emits `T1`, `T2`, … in declaration order and finishes with
+`term DEFAULT then reject`. An earlier matching reject stops evaluation,
+even if a later term would accept the same announcement.
+
+Use a new policy name starting with an ASCII letter and containing only ASCII
+letters, digits or hyphens (50 bytes maximum). Reserve its generated
+`-P<number>` lists and `-AS<asn>` groups too. The commands define policy;
+they do not attach it, clear stale entries or reorder terms already present
+on a device. Do not merge a new snapshot into an existing policy by name.
 
 ## FRRouting output
 
@@ -155,10 +184,12 @@ swift test --package-path IntegrationTests/ASLabRouteFilterParity --force-resolv
 
 The [integration consumer](IntegrationTests/ASLabRouteFilterParity/README.md)
 uses the real IRRd client against a loopback fixture, not a public server.
-It checks all 16 cases against the saved FRR run. Neither IRRdClient nor
-the loopback peer is part of the library target. The consumer also checks
-paired, exception-first and permit-first policies for both families. The
-ordinary test suite does not start FRR or configure a device. CLI tests also
+It checks the 16 AS-LAB prefix/path cases against saved FRR and
+vJunos-router 26.2R1.7 results. On both receivers, swapping a reject and
+permit changed one decision per family. The shared /25 via AS64497 still
+passed either way. This covers synthetic unicast iBGP, not forwarding,
+scale or other Junos versions. Neither IRRdClient nor the loopback peer
+is part of the library target. Ordinary tests never configure a device. CLI tests also
 cover chunked stdin, malformed snapshots, exact output bytes and I/O failures.
 
 ## License

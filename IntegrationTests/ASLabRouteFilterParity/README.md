@@ -30,19 +30,26 @@ the independent and paired RIBs, all registered prefixes, counters, restoration
 and session drops. The independent policy accepts eight cases; the paired one
 accepts three IPv4 and two IPv6 cases. The other eleven default to rejection.
 
-## Native FRR rendering and order
+## Rendering and first-match order
 
 [asLabFRRRendering](Tests/ASLabRouteFilterParityTests/ASLabFRRRendering.swift)
-tests three policies per family. Start with the paired terms. Insert a reject
+and [asLabJunosRendering](Tests/ASLabRouteFilterParityTests/ASLabJunosRendering.swift)
+exercise the same three policies per family. Start with the paired terms. Insert a reject
 for AS64496's `192.0.2.0/25` or `2001:db8::/48` before its permit, then swap
 just those two terms. The shared IPv4 prefix via `64497 64497` must still pass.
 
-| Family | Baseline | Independent | Paired | Reject first | Permit first | Detached |
+| Family | Baseline | Independent | Paired | Reject first | Permit first | Restored |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | IPv4 | 8 | 4 | 3 | 2 | 3 | 8 |
 | IPv6 | 8 | 4 | 2 | 1 | 2 | 8 |
 
-The offline test uses the earlier registration snapshot as input. It compares
+Both tests use the same frozen AS-LAB registration rows, checked separately
+against the loopback IRRd client. A prefix alone does not identify an
+observation: compare its family, round and complete AS sequence.
+
+### FRRouting
+
+The offline test compares
 the new definitions with the exact commands in the
 [FRR 8.4.4 recording](Tests/ASLabRouteFilterParityTests/Fixtures/swift-binding-2026-12-14.json).
 It checks the selected paths and counters against the hand-written cases
@@ -55,6 +62,32 @@ a temporary directory containing both `asroutes --json` results. The test
 requires exact registration parity and exports only newly rendered definitions.
 The lab attaches them and checks each state on the same six sessions.
 The recording is never used as configuration input.
+
+### Junos
+
+With no export directory set, compare the generated definitions to the
+[vJunos-router 26.2R1.7 recording](Tests/ASLabRouteFilterParityTests/Fixtures/junos-binding-2026-12-23.json).
+It contains only the rendered policies and the synthetic announcement
+observations. The live test classified each path as active or hidden under
+each of the six phases. A hidden route also had to be rejected by import
+policy. The final control reselected the baseline, not a new BGP session.
+This is an offline replay, not a new deployment.
+
+The Junos test exports the three policies as standalone `set` commands.
+For a new lab run, give it an empty directory. No command connects to a
+router or attaches a policy:
+
+```sh
+lab_dir=$(mktemp -d)
+ROUTEFILTER_JUNOS_DIRECTORY="$lab_dir" swift test --force-resolved-versions --filter asLabJunosRendering
+```
+
+The two files, `ipv4.conf` and `ipv6.conf`, contain only the newly rendered
+definitions. The first policy in each matches the output of the CLI for
+the same attributed rows and name (`PAIRED4` or `PAIRED6`). The two
+ordered exception policies require the Swift library.
+
+### Fixture provenance
 
 To refresh evidence, rerun `Runbooks/irrresolve/lab/bgp/run.py --binding` in
 the dedicated lab and review the seed, cases and observation together. Do not

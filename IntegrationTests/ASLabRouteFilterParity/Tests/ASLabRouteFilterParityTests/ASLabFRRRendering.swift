@@ -77,7 +77,9 @@ private func checkLab<F: IPAddressFamily>(
     }
 }
 
-private func renderLab<F: IPAddressFamily>(
+// CHANGE: Exercise both native renderers with exactly the same three typed
+// policies, including the same one-term swap and per-announcement oracle.
+func renderLab<F: IPAddressFamily>(
     _ registrations: [FRRReport.Registration], candidates: [BindingCase], exception: IPNetwork<F>, family: Int,
     render: (RouteFilter<F>, String) throws -> String
 ) throws -> String {

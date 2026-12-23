@@ -25,7 +25,8 @@ public struct RouteFilterTerm<Family: IPAddressFamily>: Sendable {
     /// The disposition when both conditions match.
     public let action: RouteFilterAction
 
-    private let originFilter: OriginASFilter
+    // CHANGE: Let renderers use exactly the terminal-AS predicate evaluated by matches.
+    let originFilter: OriginASFilter
 
     /// Creates a term, throwing `ASPathFilterError` for an unsupported origin.
     public init(
