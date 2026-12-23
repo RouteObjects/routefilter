@@ -64,7 +64,7 @@ func fixture<T: Decodable>(_ name: String) throws -> T {
 
 extension FRRReport.Result {
     func check(_ rows: [BindingCase], exceptionPrefix: String? = nil) throws {
-        // CHANGE: A prefix is unique only within a round and family. Compare
+        // A prefix is unique only within a round and family. Compare
         // entire received paths, including repeats and the empty sequence.
         try #require(rows.count == (round == "controls" ? 4 : 2))
         try #require(Set(rows.map(\.prefix)).count == rows.count)
@@ -77,7 +77,7 @@ extension FRRReport.Result {
         #expect(falseAccepts == rows.filter { $0.independent && !$0.paired }.map(\.prefix).sorted())
         var counts = [independent.count, paired.count]
         if let exceptionPrefix {
-            // CHANGE: The second recording also exercised the two orders.
+            // The second recording also exercised the two orders.
             // Compare paths, not just route counts, with the hand-written matrix.
             let allowed = rows.filter { $0.paired && !($0.round == "AS64496" && $0.prefix == exceptionPrefix) }
             #expect(exception == paths(allowed))

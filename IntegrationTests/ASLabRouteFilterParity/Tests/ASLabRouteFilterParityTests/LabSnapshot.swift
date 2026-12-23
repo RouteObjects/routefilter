@@ -57,7 +57,7 @@ struct LabSnapshot: Sendable {
             guard let children = sets[member], !ancestors.contains(member) else {
                 throw FixtureError.unknownOrCyclicMember(member)
             }
-            // CHANGE: Keep duplicate paths: the public membership client, not this peer, normalizes the reply.
+            // Keep duplicate paths: the public membership client, not this peer, normalizes the reply.
             return try children.flatMap { try expand($0, ancestors: ancestors.union([member])) }
         }
         tokens["!iAS-LAB,1"] = try expand("AS-LAB", ancestors: [])

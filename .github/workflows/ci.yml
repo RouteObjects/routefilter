@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: routefilter-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: swift:6.2.4-jammy@sha256:af5d222ef7e25779bfc52b078c1e92b2e0c4e1ab29d24ace4533e25f8c3ec8c8
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Check build environment
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          swift --version
+          test "$(uname -m)" = "${{ matrix.arch }}"
+
+      - name: Check Swift formatting
+        if: matrix.arch == 'x86_64'
+        run: >-
+          swift format lint --strict --recursive --configuration .swift-format.json
+          Package.swift Sources Tests
+          IntegrationTests/ASLabRouteFilterParity/Package.swift
+          IntegrationTests/ASLabRouteFilterParity/Tests
+
+      - name: Build and test the library and CLI
+        run: |
+          swift build --force-resolved-versions --product routefilter
+          swift test --force-resolved-versions
+
+      - name: Replay AS-LAB through the standalone Swift consumer
+        run: swift test --package-path IntegrationTests/ASLabRouteFilterParity --force-resolved-versions
+
+      - name: Check release executable against all three recorded policies per family
+        run: |
+          swift build --force-resolved-versions -c release --product routefilter
+          python3 -B scripts/check-release.py .build/release/routefilter
+
+      - name: Check both dependency lockfiles
+        run: git diff --exit-code -- Package.resolved IntegrationTests/ASLabRouteFilterParity/Package.resolved

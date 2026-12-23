@@ -19,8 +19,8 @@ import Testing
 
 @Suite("Ordered prefix and origin terms")
 struct RouteFilterTests {
-    private let a = AutonomousSystemNumber(64496)
-    private let b = AutonomousSystemNumber(64497)
+    private let as64496 = AutonomousSystemNumber(64496)
+    private let as64497 = AutonomousSystemNumber(64497)
 
     @Test("A terminal ASN must match the exact announcement in the same term")
     func binding() throws {
@@ -29,20 +29,21 @@ struct RouteFilterTests {
         let first = try ExactPrefixList(name: PrefixListName("A"), prefixes: [exclusive, shared, shared])
         let second = try ExactPrefixList(name: PrefixListName("B"), prefixes: [shared])
         let policy = try IPv4RouteFilter(terms: [
-            RouteFilterTerm(origin: a, prefixes: first, action: .accept),
-            RouteFilterTerm(origin: b, prefixes: second, action: .accept),
+            RouteFilterTerm(origin: as64496, prefixes: first, action: .accept),
+            RouteFilterTerm(origin: as64497, prefixes: second, action: .accept),
         ])
 
         #expect(policy.terms[0].prefixes.prefixes == [shared, exclusive])
-        #expect(policy.terms[0].matches(exclusive, asSequence: [b, a]))
-        #expect(!policy.terms[0].matches(exclusive, asSequence: [a, b]))
-        #expect(policy.decision(for: shared, asSequence: [a]) == .matched(termIndex: 0, action: .accept))
-        #expect(policy.decision(for: shared, asSequence: [b, b]) == .matched(termIndex: 1, action: .accept))
-        #expect(policy.decision(for: exclusive, asSequence: [a, b]) == .defaultReject)
+        #expect(policy.terms[0].matches(exclusive, asSequence: [as64497, as64496]))
+        #expect(!policy.terms[0].matches(exclusive, asSequence: [as64496, as64497]))
+        #expect(policy.decision(for: shared, asSequence: [as64496]) == .matched(termIndex: 0, action: .accept))
+        #expect(
+            policy.decision(for: shared, asSequence: [as64497, as64497]) == .matched(termIndex: 1, action: .accept))
+        #expect(policy.decision(for: exclusive, asSequence: [as64496, as64497]) == .defaultReject)
         #expect(policy.decision(for: shared, asSequence: []) == .defaultReject)
         for literal in ["192.0.2.0/24", "192.0.2.0/26"] {
             let network = try #require(IPv4Network(literal))
-            #expect(policy.decision(for: network, asSequence: [a]) == .defaultReject)
+            #expect(policy.decision(for: network, asSequence: [as64496]) == .defaultReject)
         }
     }
 
@@ -51,20 +52,22 @@ struct RouteFilterTests {
         let one = try #require(IPv6Network("2001:db8::/48"))
         let two = try #require(IPv6Network("2001:db8:1::/48"))
         let exception = try RouteFilterTerm(
-            origin: a, prefixes: ExactPrefixList(name: PrefixListName("EXCEPTION"), prefixes: [one]), action: .reject)
+            origin: as64496, prefixes: ExactPrefixList(name: PrefixListName("EXCEPTION"), prefixes: [one]),
+            action: .reject)
         let permit = try RouteFilterTerm(
-            origin: a, prefixes: ExactPrefixList(name: PrefixListName("BOTH"), prefixes: [one, two]), action: .accept)
+            origin: as64496, prefixes: ExactPrefixList(name: PrefixListName("BOTH"), prefixes: [one, two]),
+            action: .accept)
         let policy = try IPv6RouteFilter(terms: [exception, permit])
         let reversed = try IPv6RouteFilter(terms: [permit, exception])
 
-        let explicit = policy.decision(for: one, asSequence: [a])
-        let implicit = policy.decision(for: one, asSequence: [b])
+        let explicit = policy.decision(for: one, asSequence: [as64496])
+        let implicit = policy.decision(for: one, asSequence: [as64497])
         #expect(explicit == .matched(termIndex: 0, action: .reject))
         #expect(implicit == .defaultReject)
         #expect(explicit.action == .reject)
         #expect(implicit.action == .reject)
-        #expect(policy.decision(for: two, asSequence: [a]) == .matched(termIndex: 1, action: .accept))
-        #expect(reversed.decision(for: one, asSequence: [a]) == .matched(termIndex: 0, action: .accept))
+        #expect(policy.decision(for: two, asSequence: [as64496]) == .matched(termIndex: 1, action: .accept))
+        #expect(reversed.decision(for: one, asSequence: [as64496]) == .matched(termIndex: 0, action: .accept))
     }
 
     @Test("Four-octet origin and the default network are exact values")
@@ -76,9 +79,9 @@ struct RouteFilterTests {
         let term = try RouteFilterTerm(origin: origin, prefixes: list, action: .accept)
         let policy = try RouteFilter(terms: [term])
 
-        #expect(policy.decision(for: zero, asSequence: [a, origin]).action == .accept)
+        #expect(policy.decision(for: zero, asSequence: [as64496, origin]).action == .accept)
         #expect(policy.decision(for: host, asSequence: [origin]) == .defaultReject)
-        #expect(policy.decision(for: zero, asSequence: [origin, a]) == .defaultReject)
+        #expect(policy.decision(for: zero, asSequence: [origin, as64496]) == .defaultReject)
     }
 
     @Test("Invalid policy inputs fail at construction, not as a routing decision")

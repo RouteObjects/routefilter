@@ -1,25 +1,53 @@
 # routefilter
 
-`routefilter` reads [asroutes](https://github.com/RouteObjects/asroutes)
-JSON on stdin and writes routing policy to stdout: a route-map for FRRouting
-or Cisco IOS XE, or a policy statement for Junos. Its Swift library,
-`RouteFilterKit`, evaluates the same question offline: does this exact
-unicast announcement match a term for the ASN at the end of its path?
+`routefilter` generates BGP import policies that match **an exact prefix and
+its origin ASN in the same term**. It reads [asroutes](https://github.com/RouteObjects/asroutes)
+JSON on stdin and writes a route-map for FRRouting or Cisco IOS XE, or a
+policy statement for Junos. It never connects to a router or applies policy.
 
-For AS-LAB, AS64496 registers both IPv4 /25s and AS64497 registers only the
-first. Independent tests for “is this a known prefix?” and “is this a member
-ASN?” permit either member to announce either prefix. One term per origin
-keeps that association intact.
+Use the CLI for one permit per origin followed by a final deny. Use the
+[Swift library](#swift-library) to evaluate announcements offline or to add
+ordered reject exceptions.
+
+## Build from source
+
+Use Swift 6.2 or later on macOS 15+ or Linux. The library also targets iOS 18+.
+
+```sh
+swift build -c release --product routefilter --force-resolved-versions
+.build/release/routefilter --version
+.build/release/routefilter --help
+```
+
+See the [0.1.0 release notes](Documentation/ReleaseNotes/0.1.0.md) for scope and validation.
 
 ## Command line
 
-Build with Swift 6.2 or newer. The examples assume the upstream tools are
-on your PATH and your chosen registry serves the named AS-set.
+Try this synthetic AS-LAB snapshot without a registry or device:
+
+```sh
+printf '%s\n' '[{"asn":64496,"prefixes":["192.0.2.0/25","192.0.2.128/25"]},{"asn":64497,"prefixes":["192.0.2.0/25"]}]' |
+  .build/release/routefilter --vendor junos --name LAB4
+```
+
+| Exact announcement | Origin AS64496 | Origin AS64497 |
+| --- | --- | --- |
+| `192.0.2.0/25` | Permit | Permit |
+| `192.0.2.128/25` | Permit | Deny |
+
+Independent prefix and ASN lists would permit all four combinations.
+The generated policy rejects the second /25 from AS64497 even though
+both the prefix and ASN occur in the input. It also rejects the covering
+`192.0.2.0/24` and unlisted more-specifics. Keep the origin association:
+flattening or aggregating prefixes changes the policy.
+
+### From an IRR AS-set
+
+These pipelines require `irrresolve` and `asroutes` on your PATH. Replace
+`AS-CUSTOMERS` with a set served by your chosen registry. Use `--json`
+to preserve the origin of each prefix; the default flat output loses it.
 
 ```bash
-swift build -c release --product routefilter
-.build/release/routefilter --help
-
 set -o pipefail
 irrresolve as-set AS-CUSTOMERS |
   asroutes -4 --stdin --json |
@@ -34,19 +62,13 @@ irrresolve as-set AS-CUSTOMERS |
   .build/release/routefilter --vendor ios-xe --name CUSTOMERS4 --as-path-start 101
 ```
 
-Keep `--json`: the default flat prefix list loses the origin association.
 Select the family upstream. Supply `--vendor frr`, `--vendor junos` or
 `--vendor ios-xe` and a fresh `--name`. All three support IPv4 and IPv6.
 Only IOS XE requires `--as-path-start`; reserve the [ACL numbers](#ios-xe-output) first.
-The CLI makes no network requests. Try the synthetic AS-LAB example offline:
 
-```sh
-printf '%s\n' '[{"asn":64496,"prefixes":["192.0.2.0/25","192.0.2.128/25"]},{"asn":64497,"prefixes":["192.0.2.0/25"]}]' |
-  .build/release/routefilter --vendor junos --name LAB4
-```
+### Input and failure behavior
 
-The result permits the first /25 from either origin and the second only from
-AS64496. Each row becomes one permit term, in input order, before a final
+Each row becomes one permit term, in input order, before a final
 deny. Prefixes are sorted and deduplicated **within each ASN**. Covered
 more-specifics remain distinct. Explicit exceptions are a library feature.
 
@@ -63,10 +85,23 @@ more-specifics remain distinct. Explicit exceptions are a library feature.
 
 ## Swift library
 
-The package exports one library, `RouteFilterKit`.
-A consumer importing these modules should also declare the `CIDR` and
-`PrefixListKit` products directly. Resolving the dependencies requires
-read access to the RouteObjects packages.
+The package exports one library, `RouteFilterKit`. For the example below,
+declare all three products you import. In your Swift 6.2 package manifest:
+
+```swift
+// Package dependencies
+.package(url: "https://github.com/RouteObjects/routefilter.git", .upToNextMinor(from: "0.1.0")),
+.package(url: "https://github.com/RouteObjects/swift-cidr.git", .upToNextMinor(from: "0.11.0")),
+.package(url: "https://github.com/RouteObjects/prefixlist.git", .upToNextMinor(from: "0.1.0")),
+
+// Consumer target dependencies
+.product(name: "RouteFilterKit", package: "routefilter"),
+.product(name: "CIDR", package: "swift-cidr"),
+.product(name: "PrefixListKit", package: "prefixlist"),
+```
+
+The library checks the final ASN of an ordered AS sequence together with
+the exact announcement. The same path can have two different outcomes:
 
 ```swift
 import CIDR
@@ -77,19 +112,19 @@ func example() throws {
     guard let shared = IPv4Network("192.0.2.0/25"),
           let exclusive = IPv4Network("192.0.2.128/25") else { return }
 
-    let a = AutonomousSystemNumber(64496)
-    let b = AutonomousSystemNumber(64497)
+    let as64496 = AutonomousSystemNumber(64496)
+    let as64497 = AutonomousSystemNumber(64497)
     let first = try ExactPrefixList(name: PrefixListName("AS64496"), prefixes: [shared, exclusive])
     let second = try ExactPrefixList(name: PrefixListName("AS64497"), prefixes: [shared])
     let policy = try IPv4RouteFilter(terms: [
-        RouteFilterTerm(origin: a, prefixes: first, action: .accept),
-        RouteFilterTerm(origin: b, prefixes: second, action: .accept),
+        RouteFilterTerm(origin: as64496, prefixes: first, action: .accept),
+        RouteFilterTerm(origin: as64497, prefixes: second, action: .accept),
     ])
 
     let transit = AutonomousSystemNumber(64498)
     // The same origin and path, two different announcements.
-    assert(policy.decision(for: shared, asSequence: [transit, b]) == .matched(termIndex: 1, action: .accept))
-    assert(policy.decision(for: exclusive, asSequence: [transit, b]) == .defaultReject)
+    assert(policy.decision(for: shared, asSequence: [transit, as64497]) == .matched(termIndex: 1, action: .accept))
+    assert(policy.decision(for: exclusive, asSequence: [transit, as64497]) == .defaultReject)
 
     let configuration = try JunosRouteFilterRenderer.render(policy, name: "CUSTOMERS4")
     print(configuration, terminator: "")
@@ -218,7 +253,12 @@ These are semantic references, not a claim to implement BGP or a YANG model.
 ```sh
 swift test --force-resolved-versions
 swift test --package-path IntegrationTests/ASLabRouteFilterParity --force-resolved-versions
+python3 -B scripts/check-release.py .build/release/routefilter
 ```
+
+The last command needs Python 3 and the [release build](#build-from-source).
+It checks help, version, release notes, all six vendor/family outputs
+against recorded definitions and failure without partial output.
 
 The [integration consumer](IntegrationTests/ASLabRouteFilterParity/README.md)
 uses the real IRRd client against a loopback fixture, not a public server.
@@ -230,6 +270,18 @@ scale or other software versions. Neither IRRdClient nor the loopback peer
 is part of the library target. Ordinary tests never configure a device. CLI tests also
 cover chunked stdin, malformed snapshots, exact output bytes and I/O failures.
 
+## RouteObjects ecosystem
+
+Other tools and libraries in **Swift for Network Infrastructure**:
+
+- [swift-cidr](https://github.com/RouteObjects/swift-cidr) — Typed IP networks, prefix ranges and ASNs.
+- [swift-irrd-client](https://github.com/RouteObjects/swift-irrd-client) — Swift library for IRRd queries.
+- [irrresolve](https://github.com/RouteObjects/irrresolve) — Expand an AS-set into ASNs or a route-set into selectors.
+- [asroutes](https://github.com/RouteObjects/asroutes) — Look up direct origin routes and retain their ASNs with `--json`.
+- [prefixlist](https://github.com/RouteObjects/prefixlist) — Match exact announcements or permitted prefix lengths.
+- [aspathfilter](https://github.com/RouteObjects/aspathfilter) — Match the terminal ASN of an ordered AS path.
+
 ## License
 
-[Apache 2.0](LICENSE).
+[Apache License 2.0](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.txt)
+for dependency attribution and [SECURITY.md](SECURITY.md) for private reporting.

@@ -37,7 +37,7 @@ public struct RouteFilter<Family: IPAddressFamily>: Sendable {
         for announcement: IPNetwork<Family>,
         asSequence: [AutonomousSystemNumber]
     ) -> RouteFilterDecision {
-        // CHANGE: Preserve first-match semantics. An explicit exception can
+        // Preserve first-match semantics. An explicit exception can
         // precede a broader permit for the same origin, or vice versa.
         for (index, term) in terms.enumerated() where term.matches(announcement, asSequence: asSequence) {
             return .matched(termIndex: index, action: term.action)

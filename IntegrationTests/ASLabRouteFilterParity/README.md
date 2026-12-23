@@ -56,12 +56,21 @@ It checks the selected paths and counters against the hand-written cases
 and the two explicit exceptions, not against decisions inferred from the text.
 This is a replay, not a live router test.
 
-The separate lab command `python3 -B Runbooks/irrresolve/lab/bgp/run.py --swift-binding`
-uses fresh AS-LAB data. Its test-only `ROUTEFILTER_ASLAB_DIRECTORY` points to
-a temporary directory containing both `asroutes --json` results. The test
-requires exact registration parity and exports only newly rendered definitions.
-The lab attaches them and checks each state on the same six sessions.
-The recording is never used as configuration input.
+To export FRR definitions instead of replaying the recording, supply
+`ipv4.json` and `ipv6.json` as `asroutes --json` snapshots matching the
+AS-LAB registrations in order. This offline example uses `jq` to extract
+only the input rows from the fixture. Run it from this package directory:
+
+```sh
+lab_dir=$(mktemp -d)
+fixture=Tests/ASLabRouteFilterParityTests/Fixtures/binding-2026-12-13.json
+jq '.registry.attribution.ipv4' "$fixture" > "$lab_dir/ipv4.json"
+jq '.registry.attribution.ipv6' "$fixture" > "$lab_dir/ipv6.json"
+ROUTEFILTER_ASLAB_DIRECTORY="$lab_dir" swift test --force-resolved-versions --filter asLabFRRRendering
+```
+
+The test writes new `ipv4.conf` and `ipv6.conf` files there without overwriting existing files.
+It never uses the recorded configuration as input or contacts a device.
 
 ### Junos
 
@@ -113,9 +122,9 @@ contacts a switch; ordinary tests replay the observations offline.
 
 ### Fixture provenance
 
-To refresh evidence, rerun `Runbooks/irrresolve/lab/bgp/run.py --binding` in
-the dedicated lab and review the seed, cases and observation together. Do not
-regenerate expected decisions from the implementation. The fixture uses
+To refresh evidence, collect new observations in an isolated lab and review
+the seed, cases and observations together. Keep the hand-written expected
+decisions independent of the implementation. The fixture uses
 documentation identifiers ([RFC 5398](https://www.rfc-editor.org/rfc/rfc5398.html),
 [RFC 5737](https://www.rfc-editor.org/rfc/rfc5737.html) and
 [RFC 3849](https://www.rfc-editor.org/rfc/rfc3849.html)).
