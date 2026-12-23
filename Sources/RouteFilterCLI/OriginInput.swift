@@ -19,12 +19,39 @@ import RouteFilterKit
 
 /// The wire format belongs to asroutes, not to the vendor-neutral policy model.
 enum OriginInput {
+    enum Destination {
+        case frr
+        case iosXE(asPathStart: Int)
+        case junos
+
+        // Each valid JSON row has a distinct origin. Check capacity
+        // before building lists, even when the first ACL number is valid.
+        func validateOriginCount(_ count: Int) throws {
+            switch self {
+            case .iosXE(let start):
+                let numbers = IOSXERouteFilterRenderer.asPathNumbers
+                guard numbers.contains(start), count <= numbers.upperBound - start + 1 else {
+                    throw ValidationError(
+                        "AS-path ACLs \(start)…\(numbers.upperBound) cannot fit \(count) origins."
+                    )
+                }
+            case .frr:
+                guard count <= FRRRouteFilterRenderer.maximumTerms else {
+                    throw ValidationError(
+                        "FRR supports at most \(FRRRouteFilterRenderer.maximumTerms) origins plus a final deny.")
+                }
+            case .junos:
+                break
+            }
+        }
+    }
+
     private struct Registration: Decodable {
         let asn: AutonomousSystemNumber
         let prefixes: [String]
     }
 
-    // CHANGE: Both renderers consume the same bounded, validated JSON document.
+    // All renderers consume the same bounded, validated JSON document.
     private static func registrations(byteLimit: Int, read: (Int) throws -> Data?) throws -> [Registration] {
         var data = Data()
         while let chunk = try read(16 * 1024), !chunk.isEmpty {
@@ -45,14 +72,10 @@ enum OriginInput {
     }
 
     static func render(
-        vendor: RouteFilterCommand.Vendor, name: String, byteLimit: Int = 16 * 1024 * 1024, read: (Int) throws -> Data?
+        vendor: Destination, name: String, byteLimit: Int = 16 * 1024 * 1024, read: (Int) throws -> Data?
     ) throws -> String {
         let rows = try registrations(byteLimit: byteLimit, read: read)
-        // CHANGE: Only FRR reserves a numeric route-map sequence for the final deny.
-        if vendor == .frr && rows.count > FRRRouteFilterRenderer.maximumTerms {
-            throw ValidationError(
-                "FRR supports at most \(FRRRouteFilterRenderer.maximumTerms) origins plus a final deny.")
-        }
+        try vendor.validateOriginCount(rows.count)
         guard let first = rows.first else { throw ValidationError("Expected at least one origin on stdin.") }
         guard let prefix = first.prefixes.first else { throw ValidationError("AS\(first.asn) has no prefixes.") }
         guard let network = AnyIPNetwork(prefix) else {
@@ -63,6 +86,10 @@ enum OriginInput {
             return try FRRRouteFilterRenderer.render(policy(rows) as IPv4RouteFilter, name: name)
         case (.v6, .frr):
             return try FRRRouteFilterRenderer.render(policy(rows) as IPv6RouteFilter, name: name)
+        case (.v4, .iosXE(let start)):
+            return try IOSXERouteFilterRenderer.render(policy(rows) as IPv4RouteFilter, name: name, asPathStart: start)
+        case (.v6, .iosXE(let start)):
+            return try IOSXERouteFilterRenderer.render(policy(rows) as IPv6RouteFilter, name: name, asPathStart: start)
         case (.v4, .junos):
             return try JunosRouteFilterRenderer.render(policy(rows) as IPv4RouteFilter, name: name)
         case (.v6, .junos):
@@ -70,7 +97,7 @@ enum OriginInput {
         }
     }
 
-    // CHANGE: JSONDecoder accepts trailing commas and discards duplicate keys.
+    // JSONDecoder accepts trailing commas and discards duplicate keys.
     // After decoding, every row is known to have both required fields. Any
     // additional field separator therefore means a duplicate or unknown key.
     // Count only outside strings: IPv6 literals contain colons of their own.
@@ -103,7 +130,7 @@ enum OriginInput {
 
     private static func policy<F: IPAddressFamily>(_ rows: [Registration]) throws -> RouteFilter<F> {
         var seen = Set<AutonomousSystemNumber>()
-        // CHANGE: Preserve first-seen order and shared registrations. Only the
+        // Preserve first-seen order and shared registrations. Only the
         // exact list for one origin may deduplicate or sort its own prefixes.
         let terms = try rows.map { row in
             guard seen.insert(row.asn).inserted else {
@@ -111,7 +138,7 @@ enum OriginInput {
             }
             guard !row.prefixes.isEmpty else { throw ValidationError("AS\(row.asn) has no prefixes.") }
             let prefixes = try row.prefixes.enumerated().map { index, literal in
-                // CHANGE: An IPNetwork initializer masks host bits. Require an
+                // An IPNetwork initializer masks host bits. Require an
                 // exact canonical round trip before treating input as a route.
                 guard let network = IPNetwork<F>(literal, policy: .strict), network.description == literal else {
                     throw ValidationError(

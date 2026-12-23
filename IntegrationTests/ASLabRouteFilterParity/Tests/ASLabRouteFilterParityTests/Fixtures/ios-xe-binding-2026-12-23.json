@@ -1,0 +1,414 @@
+{
+  "ipv4": {
+    "policy": [
+      "ip prefix-list PAIRED4-P1 permit 192.0.2.0/25",
+      "ip prefix-list PAIRED4-P1 permit 192.0.2.128/25",
+      "ip as-path access-list 101 permit _64496$",
+      "ip prefix-list PAIRED4-P2 permit 192.0.2.0/25",
+      "ip as-path access-list 102 permit _64497$",
+      "route-map PAIRED4 permit 1",
+      " match ip address prefix-list PAIRED4-P1",
+      " match as-path 101",
+      "exit",
+      "route-map PAIRED4 permit 2",
+      " match ip address prefix-list PAIRED4-P2",
+      " match as-path 102",
+      "exit",
+      "route-map PAIRED4 deny 3",
+      "exit",
+      "ip prefix-list EXCEPTION4-P1 permit 192.0.2.0/25",
+      "ip as-path access-list 111 permit _64496$",
+      "ip prefix-list EXCEPTION4-P2 permit 192.0.2.0/25",
+      "ip prefix-list EXCEPTION4-P2 permit 192.0.2.128/25",
+      "ip prefix-list EXCEPTION4-P3 permit 192.0.2.0/25",
+      "ip as-path access-list 112 permit _64497$",
+      "route-map EXCEPTION4 deny 1",
+      " match ip address prefix-list EXCEPTION4-P1",
+      " match as-path 111",
+      "exit",
+      "route-map EXCEPTION4 permit 2",
+      " match ip address prefix-list EXCEPTION4-P2",
+      " match as-path 111",
+      "exit",
+      "route-map EXCEPTION4 permit 3",
+      " match ip address prefix-list EXCEPTION4-P3",
+      " match as-path 112",
+      "exit",
+      "route-map EXCEPTION4 deny 4",
+      "exit",
+      "ip prefix-list REVERSED4-P1 permit 192.0.2.0/25",
+      "ip prefix-list REVERSED4-P1 permit 192.0.2.128/25",
+      "ip as-path access-list 121 permit _64496$",
+      "ip prefix-list REVERSED4-P2 permit 192.0.2.0/25",
+      "ip prefix-list REVERSED4-P3 permit 192.0.2.0/25",
+      "ip as-path access-list 122 permit _64497$",
+      "route-map REVERSED4 permit 1",
+      " match ip address prefix-list REVERSED4-P1",
+      " match as-path 121",
+      "exit",
+      "route-map REVERSED4 deny 2",
+      " match ip address prefix-list REVERSED4-P2",
+      " match as-path 121",
+      "exit",
+      "route-map REVERSED4 permit 3",
+      " match ip address prefix-list REVERSED4-P3",
+      " match as-path 122",
+      "exit",
+      "route-map REVERSED4 deny 4",
+      "exit"
+    ],
+    "observations": [
+      {
+        "round": "AS64496",
+        "prefix": "192.0.2.0/25",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "independent",
+          "paired",
+          "reversed",
+          "restored"
+        ],
+        "path": "64496"
+      },
+      {
+        "round": "AS64496",
+        "prefix": "192.0.2.128/25",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "path": "64498 64496"
+      },
+      {
+        "round": "AS64497",
+        "prefix": "192.0.2.0/25",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "path": "64497 64497"
+      },
+      {
+        "round": "AS64497",
+        "prefix": "192.0.2.128/25",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "independent",
+          "restored"
+        ],
+        "path": "64498 64497"
+      },
+      {
+        "round": "controls",
+        "prefix": "192.0.2.0/25",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "restored"
+        ],
+        "path": "64496 64498"
+      },
+      {
+        "round": "controls",
+        "prefix": "192.0.2.128/25",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "restored"
+        ],
+        "path": ""
+      },
+      {
+        "round": "controls",
+        "prefix": "192.0.2.0/24",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "restored"
+        ],
+        "path": "64496"
+      },
+      {
+        "round": "controls",
+        "prefix": "192.0.2.0/26",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "restored"
+        ],
+        "path": "64497"
+      }
+    ]
+  },
+  "ipv6": {
+    "policy": [
+      "ipv6 prefix-list PAIRED6-P1 permit 2001:db8::/48",
+      "ip as-path access-list 201 permit _64496$",
+      "ipv6 prefix-list PAIRED6-P2 permit 2001:db8:1::/48",
+      "ip as-path access-list 202 permit _64497$",
+      "route-map PAIRED6 permit 1",
+      " match ipv6 address prefix-list PAIRED6-P1",
+      " match as-path 201",
+      "exit",
+      "route-map PAIRED6 permit 2",
+      " match ipv6 address prefix-list PAIRED6-P2",
+      " match as-path 202",
+      "exit",
+      "route-map PAIRED6 deny 3",
+      "exit",
+      "ipv6 prefix-list EXCEPTION6-P1 permit 2001:db8::/48",
+      "ip as-path access-list 211 permit _64496$",
+      "ipv6 prefix-list EXCEPTION6-P2 permit 2001:db8::/48",
+      "ipv6 prefix-list EXCEPTION6-P3 permit 2001:db8:1::/48",
+      "ip as-path access-list 212 permit _64497$",
+      "route-map EXCEPTION6 deny 1",
+      " match ipv6 address prefix-list EXCEPTION6-P1",
+      " match as-path 211",
+      "exit",
+      "route-map EXCEPTION6 permit 2",
+      " match ipv6 address prefix-list EXCEPTION6-P2",
+      " match as-path 211",
+      "exit",
+      "route-map EXCEPTION6 permit 3",
+      " match ipv6 address prefix-list EXCEPTION6-P3",
+      " match as-path 212",
+      "exit",
+      "route-map EXCEPTION6 deny 4",
+      "exit",
+      "ipv6 prefix-list REVERSED6-P1 permit 2001:db8::/48",
+      "ip as-path access-list 221 permit _64496$",
+      "ipv6 prefix-list REVERSED6-P2 permit 2001:db8::/48",
+      "ipv6 prefix-list REVERSED6-P3 permit 2001:db8:1::/48",
+      "ip as-path access-list 222 permit _64497$",
+      "route-map REVERSED6 permit 1",
+      " match ipv6 address prefix-list REVERSED6-P1",
+      " match as-path 221",
+      "exit",
+      "route-map REVERSED6 deny 2",
+      " match ipv6 address prefix-list REVERSED6-P2",
+      " match as-path 221",
+      "exit",
+      "route-map REVERSED6 permit 3",
+      " match ipv6 address prefix-list REVERSED6-P3",
+      " match as-path 222",
+      "exit",
+      "route-map REVERSED6 deny 4",
+      "exit"
+    ],
+    "observations": [
+      {
+        "round": "AS64496",
+        "prefix": "2001:db8::/48",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "independent",
+          "paired",
+          "reversed",
+          "restored"
+        ],
+        "path": "64496"
+      },
+      {
+        "round": "AS64496",
+        "prefix": "2001:db8:1::/48",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "independent",
+          "restored"
+        ],
+        "path": "64498 64496"
+      },
+      {
+        "round": "AS64497",
+        "prefix": "2001:db8::/48",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "independent",
+          "restored"
+        ],
+        "path": "64497 64497"
+      },
+      {
+        "round": "AS64497",
+        "prefix": "2001:db8:1::/48",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "path": "64498 64497 64497"
+      },
+      {
+        "round": "controls",
+        "prefix": "2001:db8::/48",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "restored"
+        ],
+        "path": "64496 64498"
+      },
+      {
+        "round": "controls",
+        "prefix": "2001:db8:1::/48",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "restored"
+        ],
+        "path": ""
+      },
+      {
+        "round": "controls",
+        "prefix": "2001:db8::/47",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "restored"
+        ],
+        "path": "64496"
+      },
+      {
+        "round": "controls",
+        "prefix": "2001:db8::/49",
+        "received": [
+          "baseline",
+          "independent",
+          "paired",
+          "exception",
+          "reversed",
+          "restored"
+        ],
+        "accepted": [
+          "baseline",
+          "restored"
+        ],
+        "path": "64496"
+      }
+    ]
+  }
+}

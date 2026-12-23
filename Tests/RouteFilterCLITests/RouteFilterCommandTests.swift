@@ -96,6 +96,54 @@ struct RouteFilterCommandTests {
         #expect(try output(input, vendor: "junos") == expected)
     }
 
+    @Test("IOS XE numbers each origin in input order for either family", arguments: ["192.0.2.0/25", "2001:db8::/48"])
+    func iosXE(_ prefix: String) throws {
+        let keyword = prefix.contains(":") ? "ipv6" : "ip"
+        let input = #"[{"asn":64497,"prefixes":["\#(prefix)"]},{"asn":64496,"prefixes":["\#(prefix)"]}]"#
+        let expected = """
+            \(keyword) prefix-list LAB-P1 permit \(prefix)
+            ip as-path access-list 101 permit _64497$
+            \(keyword) prefix-list LAB-P2 permit \(prefix)
+            ip as-path access-list 102 permit _64496$
+            route-map LAB permit 1
+             match \(keyword) address prefix-list LAB-P1
+             match as-path 101
+            exit
+            route-map LAB permit 2
+             match \(keyword) address prefix-list LAB-P2
+             match as-path 102
+            exit
+            route-map LAB deny 3
+            exit
+
+            """
+        #expect(try output(input, vendor: "ios-xe") == expected)
+    }
+
+    @Test("IOS XE rejects a short ACL window without a partial write")
+    func insufficientNumbers() throws {
+        let input = #"[{"asn":64496,"prefixes":["192.0.2.0/25"]},{"asn":64497,"prefixes":["192.0.2.0/25"]}]"#
+        let command = try RouteFilterCommand.parse(["--vendor", "ios-xe", "--name", "LAB", "--as-path-start", "500"])
+        var chunks = [Data(input.utf8)].makeIterator()
+        #expect(throws: (any Error).self) {
+            try command.execute(read: { _ in chunks.next() }, write: { _ in Issue.record("Partial output") })
+        }
+    }
+
+    @Test("Every ACL number is usable once, even for a prefix shared by all 500 origins")
+    func fullNumberRange() throws {
+        let rows = (0..<500).map { #"{"asn":\#(64512 + $0),"prefixes":["192.0.2.0/25"]}"# }
+        let command = try RouteFilterCommand.parse(["--vendor", "ios-xe", "--name", "LAB", "--as-path-start", "1"])
+        var chunks = [Data("[\(rows.joined(separator: ","))]".utf8)].makeIterator()
+        var writes = [Data]()
+        try command.execute(read: { _ in chunks.next() }, write: { writes.append($0) })
+        try #require(writes.count == 1)
+        let output = try #require(String(data: writes[0], encoding: .utf8))
+        let numbers = output.split(separator: "\n").filter { $0.hasPrefix(" match as-path ") }
+        #expect(numbers.map(String.init) == (1...500).map { " match as-path \($0)" })
+        #expect(output.hasSuffix("route-map LAB deny 501\nexit\n"))
+    }
+
     @Test("A four-octet origin keeps its covered more-specific but not an exact duplicate")
     func exactPrefixes() throws {
         let result = try output(#"[{"asn":65536,"prefixes":["192.0.2.0/25","192.0.2.0/24","192.0.2.0/25"]}]"#)
@@ -110,7 +158,15 @@ struct RouteFilterCommandTests {
     @Test("Invalid options and unsafe names fail before stdin")
     func options() {
         #expect(RouteFilterCommand.configuration.version == "0.1.0")
+        let start = ["--as-path-start", "1"]
+        for invalid in ["0", "-1", "+1", "01", "501", "1.0", "1 ", "A", "18446744073709551616"] {
+            #expect(throws: (any Error).self) {
+                try RouteFilterCommand.parse(["--vendor", "ios-xe", "--name", "LAB", "--as-path-start", invalid])
+            }
+        }
         for options in [
+            arguments + start, ["--vendor", "junos", "--name", "LAB"] + start,
+            ["--vendor", "ios-xe", "--name", "LAB\nexit"] + start, ["--vendor", "ios", "--name", "LAB"],
             [], ["--vendor", "frr"], ["--name", "LAB"], ["--vendor", "ios-xe", "--name", "LAB"],
             ["--vendor", "junos", "--name", "LAB_4"], ["--vendor", "junos", "--name", "LAB\nexit"],
             ["--vendor", "junos", "--name", String(repeating: "A", count: 51)],
@@ -123,9 +179,9 @@ struct RouteFilterCommandTests {
         }
     }
 
-    @Test("Bad input fails the whole document, even after a valid registration", arguments: ["frr", "junos"])
+    @Test("Bad input fails the whole document, even after a valid registration", arguments: ["frr", "junos", "ios-xe"])
     func invalidInput(_ vendor: String) throws {
-        let command = try RouteFilterCommand.parse(["--vendor", vendor, "--name", "LAB"])
+        let command = try parsedCommand(vendor)
         let first = #"{"asn":64496,"prefixes":["192.0.2.0/25"]}"#
         var invalid = ["", "[]", "null", "192.0.2.0/25\n", first, "[\(first)", "[\(first)] garbage", "[\(first), ]"]
         for row in [
@@ -190,8 +246,13 @@ struct RouteFilterCommandTests {
         }
     }
 
+    private func parsedCommand(_ vendor: String) throws -> RouteFilterCommand {
+        let options = vendor == "ios-xe" ? ["--as-path-start", "101"] : []
+        return try RouteFilterCommand.parse(["--vendor", vendor, "--name", "LAB"] + options)
+    }
+
     private func output(_ input: String, vendor: String = "frr") throws -> String {
-        let command = try RouteFilterCommand.parse(["--vendor", vendor, "--name", "LAB"])
+        let command = try parsedCommand(vendor)
         var bytes = input.utf8.makeIterator()
         var writes = [Data]()
         try command.execute(read: { _ in bytes.next().map { Data([$0]) } }, write: { writes.append($0) })

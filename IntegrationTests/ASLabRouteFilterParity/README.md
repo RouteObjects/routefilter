@@ -33,7 +33,7 @@ accepts three IPv4 and two IPv6 cases. The other eleven default to rejection.
 ## Rendering and first-match order
 
 [asLabFRRRendering](Tests/ASLabRouteFilterParityTests/ASLabFRRRendering.swift)
-and [asLabJunosRendering](Tests/ASLabRouteFilterParityTests/ASLabJunosRendering.swift)
+and the [Junos and IOS XE tests](Tests/ASLabRouteFilterParityTests/ASLabNativeRendering.swift)
 exercise the same three policies per family. Start with the paired terms. Insert a reject
 for AS64496's `192.0.2.0/25` or `2001:db8::/48` before its permit, then swap
 just those two terms. The shared IPv4 prefix via `64497 64497` must still pass.
@@ -43,7 +43,7 @@ just those two terms. The shared IPv4 prefix via `64497 64497` must still pass.
 | IPv4 | 8 | 4 | 3 | 2 | 3 | 8 |
 | IPv6 | 8 | 4 | 2 | 1 | 2 | 8 |
 
-Both tests use the same frozen AS-LAB registration rows, checked separately
+All three use the same frozen AS-LAB registration rows, checked separately
 against the loopback IRRd client. A prefix alone does not identify an
 observation: compare its family, round and complete AS sequence.
 
@@ -86,6 +86,30 @@ The two files, `ipv4.conf` and `ipv6.conf`, contain only the newly rendered
 definitions. The first policy in each matches the output of the CLI for
 the same attributed rows and name (`PAIRED4` or `PAIRED6`). The two
 ordered exception policies require the Swift library.
+
+### Cisco IOS XE
+
+The [Catalyst 3850 recording](Tests/ASLabRouteFilterParityTests/Fixtures/ios-xe-binding-2026-12-23.json)
+contains only the generated definitions and synthetic observations. In
+IOS XE 16.12.14 the test checked each path in the neighbor's pre-policy
+`received-routes` and post-policy `routes` views. Absence only counted as
+rejection if the exact prefix and path were received. All 43 rejections
+met that condition. The same two sessions carried the six phases; the
+sender withdrew all announcements between rounds.
+
+To regenerate just the policy definitions in an empty directory:
+
+```sh
+lab_dir=$(mktemp -d)
+ROUTEFILTER_IOS_XE_DIRECTORY="$lab_dir" swift test --force-resolved-versions --filter asLabIOSXERendering
+```
+
+The paired, reject-first and permit-first policies start at ACLs 101,
+111 and 121 for IPv4; 201, 211 and 221 for IPv6. Each uses two consecutive
+numbers. These are test allocations, not defaults. The paired definitions
+match the CLI with `--vendor ios-xe --name PAIRED4 --as-path-start 101`
+or `--vendor ios-xe --name PAIRED6 --as-path-start 201`. Exporting never
+contacts a switch; ordinary tests replay the observations offline.
 
 ### Fixture provenance
 

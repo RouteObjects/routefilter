@@ -1,8 +1,8 @@
 # routefilter
 
 `routefilter` reads [asroutes](https://github.com/RouteObjects/asroutes)
-JSON on stdin and writes an FRRouting route-map or Junos policy statement
-to stdout. Its Swift library,
+JSON on stdin and writes routing policy to stdout: a route-map for FRRouting
+or Cisco IOS XE, or a policy statement for Junos. Its Swift library,
 `RouteFilterKit`, evaluates the same question offline: does this exact
 unicast announcement match a term for the ASN at the end of its path?
 
@@ -28,11 +28,16 @@ irrresolve as-set AS-CUSTOMERS |
 irrresolve as-set AS-CUSTOMERS |
   asroutes -6 --stdin --json |
   .build/release/routefilter --vendor junos --name CUSTOMERS6
+
+irrresolve as-set AS-CUSTOMERS |
+  asroutes -4 --stdin --json |
+  .build/release/routefilter --vendor ios-xe --name CUSTOMERS4 --as-path-start 101
 ```
 
 Keep `--json`: the default flat prefix list loses the origin association.
-Select the family upstream. Supply `--vendor frr` or `--vendor junos` and
-a fresh `--name`. Both vendors support IPv4 and IPv6.
+Select the family upstream. Supply `--vendor frr`, `--vendor junos` or
+`--vendor ios-xe` and a fresh `--name`. All three support IPv4 and IPv6.
+Only IOS XE requires `--as-path-start`; reserve the [ACL numbers](#ios-xe-output) first.
 The CLI makes no network requests. Try the synthetic AS-LAB example offline:
 
 ```sh
@@ -139,6 +144,39 @@ letters, digits or hyphens (50 bytes maximum). Reserve its generated
 they do not attach it, clear stale entries or reorder terms already present
 on a device. Do not merge a new snapshot into an existing policy by name.
 
+## IOS XE output
+
+`try IOSXERouteFilterRenderer.render(policy, name: "CUSTOMERS4", asPathStart: 101)`
+renders the same ordered policy as the library example. For example, the
+second origin gets a separate prefix list and [AS-path ACL](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_bgp/command/irg-cr-book/bgp-m1.html).
+These are the lines for that term, excerpted from the complete output:
+
+```text
+ip prefix-list CUSTOMERS4-P2 permit 192.0.2.0/25
+ip as-path access-list 102 permit _64497$
+route-map CUSTOMERS4 permit 2
+ match ip address prefix-list CUSTOMERS4-P2
+ match as-path 102
+exit
+```
+
+Both predicates must match in the **same** entry. IPv6 uses `ipv6 prefix-list`
+and `match ipv6 address prefix-list`, but still uses `ip as-path access-list`.
+An explicit unconditional deny ends the route-map.
+
+- Reserve a fresh route-map name and its `-P<number>` prefix lists. Use
+  1–50 ASCII letters, digits, hyphens or underscores, starting with a letter.
+- Supply the first AS-path ACL number as an unpadded decimal integer in
+  1–500. Use a separate, consecutive, unused block **across policies and
+  families**. The renderer cannot inspect existing device configuration.
+  Reusing a number could add a permitted origin to an unrelated policy.
+- Each distinct ASN takes one number in first-seen order. Two origins
+  fit starting at 499 but fail at 500, with no configuration emitted.
+  Repeated library terms for one ASN reuse that ACL, not their prefix lists.
+  The renderer allows at most 65,534 terms plus the final deny.
+- Use decimal (asplain) AS paths. The output defines objects only. It
+  does not attach a policy, clear stale entries or configure a neighbor.
+
 ## FRRouting output
 
 `FRRRouteFilterRenderer.render(_:name:)` returns a complete, LF-terminated
@@ -184,11 +222,11 @@ swift test --package-path IntegrationTests/ASLabRouteFilterParity --force-resolv
 
 The [integration consumer](IntegrationTests/ASLabRouteFilterParity/README.md)
 uses the real IRRd client against a loopback fixture, not a public server.
-It checks the 16 AS-LAB prefix/path cases against saved FRR and
-vJunos-router 26.2R1.7 results. On both receivers, swapping a reject and
-permit changed one decision per family. The shared /25 via AS64497 still
+It checks the 16 AS-LAB prefix/path cases against saved FRR, vJunos-router
+26.2R1.7 and Catalyst 3850 IOS XE 16.12.14 results. On all three receivers,
+swapping a reject and permit changed one decision per family. The shared /25 via AS64497 still
 passed either way. This covers synthetic unicast iBGP, not forwarding,
-scale or other Junos versions. Neither IRRdClient nor the loopback peer
+scale or other software versions. Neither IRRdClient nor the loopback peer
 is part of the library target. Ordinary tests never configure a device. CLI tests also
 cover chunked stdin, malformed snapshots, exact output bytes and I/O failures.
 
