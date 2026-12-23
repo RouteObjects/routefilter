@@ -41,7 +41,7 @@ private enum SnapshotError: Error, Equatable {
     case inconsistentMembership
 }
 
-// CHANGE: This adapter belongs to the consumer. The shipping library has
+// This adapter belongs to the consumer. The shipping library has
 // no registry dependency. Missing rows and present-but-empty lists both
 // fail construction, but are distinct errors.
 func makePolicy<F: IPAddressFamily>(
@@ -61,12 +61,12 @@ private func checkBinding<F: IPAddressFamily>(
     _ routes: [ASOriginIPRoutes<F>], members: [AutonomousSystemNumber], family: Int
 ) throws {
     let policy = try makePolicy(routes, members: members)
-    // CHANGE: Flatten only for the deliberately over-permissive control.
+    // Flatten only for the deliberately over-permissive control.
     let union = try ExactPrefixList(name: PrefixListName("ALL"), prefixes: routes.flatMap(\.prefixes))
     let origins = try OriginASFilter(origins: members)
     let oracle: [BindingCase] = try fixture("as-lab-binding")
     let report: FRRReport = try fixture("binding-2026-12-13")
-    // CHANGE: Even an extra registration outside the candidate matrix would
+    // Even an extra registration outside the candidate matrix would
     // widen this policy. Check the entire attributed input before its verdicts.
     let registrations = routes.map {
         FRRReport.Registration(asn: $0.asn.rawValue, prefixes: $0.prefixes.map(\.description))

@@ -25,7 +25,7 @@ public struct RouteFilterTerm<Family: IPAddressFamily>: Sendable {
     /// The disposition when both conditions match.
     public let action: RouteFilterAction
 
-    // CHANGE: Let renderers use exactly the terminal-AS predicate evaluated by matches.
+    // Let renderers use exactly the terminal-AS predicate evaluated by matches.
     let originFilter: OriginASFilter
 
     /// Creates a term, throwing `ASPathFilterError` for an unsupported origin.
@@ -34,7 +34,7 @@ public struct RouteFilterTerm<Family: IPAddressFamily>: Sendable {
         prefixes: ExactPrefixList<Family>,
         action: RouteFilterAction
     ) throws {
-        // CHANGE: A union of origins paired with a union of prefixes would
+        // A union of origins paired with a union of prefixes would
         // permit combinations that were never present in the input rows.
         self.originFilter = try OriginASFilter(origins: [origin])
         self.origin = origin

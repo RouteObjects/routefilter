@@ -80,7 +80,7 @@ private final class PeerHandler: ChannelInboundHandler {
             phase = .select
             reply = frame("ALT,LABA")
         case (.select, "!sLABA"):
-            // CHANGE: Requiring explicit selection on *each* session catches a consumer
+            // Requiring explicit selection on *each* session catches a consumer
             // that forwards the ASNs but forgets the registry view for origin lookups.
             phase = .ready
             reply = "C\n"

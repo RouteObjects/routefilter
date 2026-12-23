@@ -1,0 +1,6 @@
+# Document the public library, not the executable or its command-line adapter.
+version: 1
+builder:
+  configs:
+    - documentation_targets:
+        - RouteFilterKit

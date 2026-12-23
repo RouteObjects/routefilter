@@ -29,7 +29,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.7.0"),
     ],
     targets: [
-        // CHANGE: Keep IRRd and transport dependencies in the separate AS-LAB consumer.
+        // Keep IRRd and transport dependencies in the separate AS-LAB consumer.
         .target(
             name: "RouteFilterKit",
             dependencies: [
@@ -37,7 +37,7 @@ let package = Package(
                 .product(name: "PrefixListKit", package: "prefixlist"),
                 .product(name: "ASPathFilterKit", package: "aspathfilter"),
             ]),
-        // CHANGE: Keep JSON, stdin and Argument Parser in a testable adapter, not the library.
+        // Keep JSON, stdin and Argument Parser in a testable adapter, not the library.
         .target(
             name: "RouteFilterCLI",
             dependencies: [

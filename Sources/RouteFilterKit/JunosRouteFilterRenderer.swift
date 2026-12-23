@@ -23,7 +23,7 @@ public enum JunosRouteFilterRenderer {
         case invalidName
     }
 
-    // CHANGE: Validate the stricter AS-path group grammar before reading stdin.
+    // Validate the stricter AS-path group grammar before reading stdin.
     // Reserve room for "-AS" and a ten-digit origin in the 63-byte group name.
     package static func validate(name: String) throws {
         guard name.utf8.count <= 50, (try? ASPathFilterRenderer.junos(name: name)) != nil else {
@@ -45,7 +45,7 @@ public enum JunosRouteFilterRenderer {
             let number = index + 1
             let list = "\(name)-P\(number)"
             let group = "\(name)-AS\(term.origin)"
-            // CHANGE: Input labels can repeat with different contents. Scope the
+            // Input labels can repeat with different contents. Scope the
             // already sorted exact entries to this term without rebuilding the list.
             for prefix in term.prefixes.prefixes {
                 definitions += "set policy-options prefix-list \(list) \(prefix)\n"
@@ -54,7 +54,7 @@ public enum JunosRouteFilterRenderer {
                 definitions += try ASPathFilterRenderer.junos(name: group).render(term.originFilter)
             }
 
-            // CHANGE: Both predicates must match in the same term. Sharing the
+            // Both predicates must match in the same term. Sharing the
             // origin definition must never combine a reject with a later permit.
             let entry = "\(statement) T\(number)"
             terms += "\(entry) from prefix-list \(list)\n"

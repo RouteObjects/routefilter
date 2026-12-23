@@ -25,12 +25,12 @@ struct FRRRouteFilterRendererTests {
         let label = try PrefixListName("SAME")
         let one = try ExactPrefixList(name: label, prefixes: [shared])
         let both = try ExactPrefixList(name: label, prefixes: [exclusive, shared, shared])
-        let a = AutonomousSystemNumber(64496)
-        let b = AutonomousSystemNumber(64497)
+        let as64496 = AutonomousSystemNumber(64496)
+        let as64497 = AutonomousSystemNumber(64497)
         let policy = try IPv4RouteFilter(terms: [
-            RouteFilterTerm(origin: a, prefixes: one, action: .reject),
-            RouteFilterTerm(origin: a, prefixes: both, action: .accept),
-            RouteFilterTerm(origin: b, prefixes: one, action: .accept),
+            RouteFilterTerm(origin: as64496, prefixes: one, action: .reject),
+            RouteFilterTerm(origin: as64496, prefixes: both, action: .accept),
+            RouteFilterTerm(origin: as64497, prefixes: one, action: .accept),
         ])
 
         let expected = """

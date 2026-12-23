@@ -35,7 +35,7 @@ private func checkLab<F: IPAddressFamily>(
     let key = "ipv\(family)"
     let expected = try #require(report.registry.attribution[key])
 
-    // CHANGE: Ordinary tests stay offline. The isolated lab supplies a fresh
+    // Ordinary tests stay offline. The isolated lab supplies a fresh
     // asroutes --json snapshot per family after tearing down its registry.
     let directory = ProcessInfo.processInfo.environment["ROUTEFILTER_ASLAB_DIRECTORY"].map {
         URL(fileURLWithPath: $0, isDirectory: true)
@@ -58,7 +58,7 @@ private func checkLab<F: IPAddressFamily>(
         try Data(configuration.utf8).write(
             to: directory.appendingPathComponent("\(key).conf"), options: .withoutOverwriting)
     } else {
-        // CHANGE: Offline runs must exercise the same commands as FRR saw.
+        // Offline runs must exercise the same commands as FRR saw.
         // Never feed a recorded configuration back into a live experiment.
         let measured: FRRReport = try fixture("swift-binding-2026-12-14")
         try #require(measured.registry.source == "LABA")
@@ -77,7 +77,7 @@ private func checkLab<F: IPAddressFamily>(
     }
 }
 
-// CHANGE: Exercise both native renderers with exactly the same three typed
+// Exercise both native renderers with exactly the same three typed
 // policies, including the same one-term swap and per-announcement oracle.
 func renderLab<F: IPAddressFamily>(
     _ registrations: [FRRReport.Registration], candidates: [BindingCase], exception: IPNetwork<F>, family: Int,
@@ -92,7 +92,7 @@ func renderLab<F: IPAddressFamily>(
     let deny = try RouteFilterTerm(
         origin: members[0], prefixes: ExactPrefixList(name: PrefixListName("EXCEPTION"), prefixes: [exception]),
         action: .reject)
-    // CHANGE: Swap only the two overlapping terms. The other origin's
+    // Swap only the two overlapping terms. The other origin's
     // registration, including the shared IPv4 prefix, must remain intact.
     let exceptionFirst = try RouteFilter(terms: [deny] + paired.terms)
     var swapped = exceptionFirst.terms
