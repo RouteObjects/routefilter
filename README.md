@@ -9,6 +9,17 @@ Use the CLI for one permit per origin followed by a final deny. Use the
 [Swift library](#swift-library) to evaluate announcements offline or to add
 ordered reject exceptions.
 
+## Install with Homebrew
+
+The [RouteObjects tap](https://github.com/RouteObjects/homebrew-tap) provides
+prebuilt binaries for macOS 15+ and Linux on ARM64 and x86_64. No Swift
+toolchain is required.
+
+```sh
+brew install RouteObjects/tap/routefilter
+routefilter --version
+```
+
 ## Build from source
 
 Use Swift 6.2 or later on macOS 15+ or Linux. The library also targets iOS 18+.
@@ -23,11 +34,14 @@ See the [0.1.0 release notes](Documentation/ReleaseNotes/0.1.0.md) for scope and
 
 ## Command line
 
+If you built from source, replace `routefilter` with `.build/release/routefilter`
+in the examples below.
+
 Try this synthetic AS-LAB snapshot without a registry or device:
 
 ```sh
 printf '%s\n' '[{"asn":64496,"prefixes":["192.0.2.0/25","192.0.2.128/25"]},{"asn":64497,"prefixes":["192.0.2.0/25"]}]' |
-  .build/release/routefilter --vendor junos --name LAB4
+  routefilter --vendor junos --name LAB4
 ```
 
 | Exact announcement | Origin AS64496 | Origin AS64497 |
@@ -51,15 +65,15 @@ to preserve the origin of each prefix; the default flat output loses it.
 set -o pipefail
 irrresolve as-set AS-CUSTOMERS |
   asroutes -4 --stdin --json |
-  .build/release/routefilter --vendor frr --name CUSTOMERS4
+  routefilter --vendor frr --name CUSTOMERS4
 
 irrresolve as-set AS-CUSTOMERS |
   asroutes -6 --stdin --json |
-  .build/release/routefilter --vendor junos --name CUSTOMERS6
+  routefilter --vendor junos --name CUSTOMERS6
 
 irrresolve as-set AS-CUSTOMERS |
   asroutes -4 --stdin --json |
-  .build/release/routefilter --vendor ios-xe --name CUSTOMERS4 --as-path-start 101
+  routefilter --vendor ios-xe --name CUSTOMERS4 --as-path-start 101
 ```
 
 Select the family upstream. Supply `--vendor frr`, `--vendor junos` or
