@@ -1,0 +1,68 @@
+name: Validate routefilter 0.1.0 macOS archives
+"on":
+  push:
+    branches: [ci/validate-macos-0.1.0]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.repository == 'RouteObjects/routefilter' && github.ref == 'refs/heads/ci/validate-macos-0.1.0'
+    name: macOS 15 / ${{ matrix.cpu }}
+    runs-on: ${{ matrix.runner }}
+    environment: routefilter-validation-0-1-0
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15-intel, cpu: x86_64}
+          - {runner: macos-15, cpu: arm64}
+    steps:
+      - name: Check out validation driver
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+          path: driver
+
+      - name: Check out tests at the signed tag commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 1febb379d05665d7483dcad25be30b221682dcf7
+          persist-credentials: false
+          path: source
+
+      - name: Check out pinned RouteObjects validation helpers
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: RouteObjects/irrresolve
+          ref: fbff48d2f50612e594b2524fe69391dac71c47c4
+          persist-credentials: false
+          sparse-checkout: scripts/macos
+          path: helper
+
+      - name: Fetch the encrypted archive pair only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BLOB: bef3ad7a3c39af282b703c1f734d346d569b99bf
+        run: |
+          set -euo pipefail
+          [[ "$BLOB" =~ ^[0-9a-f]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/$BLOB" -H 'Accept: application/vnd.github.raw+json' > "$RUNNER_TEMP/inputs.gpg"
+          test "$(git hash-object --no-filters "$RUNNER_TEMP/inputs.gpg")" = "$BLOB"
+
+      # CHANGE: Scope the one-use key to this step. No runner credentials
+      # are passed to the binaries or the AS-LAB scripts in the next step.
+      - name: Authenticate encrypted inputs
+        env:
+          PACKET_SHA256: "01e1f04c705fc1b360e97298a2acf2c0ab46d59e0c3552d5d00f582a636dc28f"
+          PACKET_KEY: ${{ secrets.MACOS_KEY_01E1F04C705FC1B360E97298A2ACF2C0AB46D59E0C3552D5D00F582A636DC28F }}
+        run: python3 -IB helper/scripts/macos/packet.py restore "$RUNNER_TEMP/inputs.gpg" "$RUNNER_TEMP/inputs"
+
+      - name: Check native OS and CPU, signatures, Apple tickets and recorded policies
+        env:
+          CPU: ${{ matrix.cpu }}
+          LC_ALL: C
+        run: python3 -IBu driver/scripts/verify-macos.py "$RUNNER_TEMP/inputs" source helper "$CPU"
